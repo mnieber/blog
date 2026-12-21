@@ -21,20 +21,11 @@ Each scenario has a status on its first line:
 - `planned`: the test-plan covers all the changes in the scenario, but the code isn’t written yet;
 - `done`: the scenario describes what was built. When a scenario is moved to `done` we drop the design notes.
 
-I write my scenarios in Python files that are rendered into Markdown documents by a tool called
-[sunya](https://github.com/mnieber/sunya), but you can of course use plain Markdown files or create your own
-format. Below is the draft scenario for the reminders of our todo app.
+Below is the draft scenario for the reminders of our todo app.
 
 export const draftScenario = `
-import sunya
+# A user is reminded of their overdue todos
 
-scenario = sunya.add_scenario("s030_a_user_is_reminded_of_overdue_todos")
-
-markdown_node = sunya.add_markdown_node(
-scenario, "A user is reminded of their overdue todos"
-)
-
-markdown_node.markdown = """
 Status: drafted
 
 A user who forgets about a todo should not have to discover this by themselves.
@@ -43,8 +34,9 @@ Therefore, the todo app sends a reminder email to each user who has overdue todo
 ## Diagram
 
 \`\`\`mermaid
+%%{init: {"flowchart": {"wrappingWidth": 900}}}%%
 flowchart TD
-start(["The scheduler runs the reminder job, every morning"]) --> user["Visit each user"]
+    start(["The scheduler runs the reminder job, every morning"]) --> user["Visit each user"]
 
     subgraph remind ["Remind the user"]
         user --> enabled{{"Did the user turn off reminders?"}}:::choice
@@ -62,7 +54,6 @@ start(["The scheduler runs the reminder job, every morning"]) --> user["Visit ea
 
     classDef choice color:#c9a227
     classDef note fill:#fdf6e3,stroke:#c9a227,color:#333,text-align:left
-
 \`\`\`
 
 ## Design notes (to be dropped)
@@ -72,14 +63,14 @@ start(["The scheduler runs the reminder job, every morning"]) --> user["Visit ea
 Groups: "Remind the user".
 
 \`\`\`mermaid
+%%{init: {"flowchart": {"wrappingWidth": 900}}}%%
 flowchart TD
-start(["Alice has Pay the rent (due yesterday), Buy milk (due yesterday, but done) and Book the flights (due tomorrow)"]) -- "The reminder job runs" --> send["Send Alice a reminder that lists Pay the rent"]
-send -- "The job runs again on the same day" --> skip["Send Alice nothing"]
-note_1["<b>The job can safely run twice</b><br/>• Edge-case: the scheduler retries a job that crashed, so a second run on the same day is normal."]:::note
-skip -.- note_1
+    start(["Alice has Pay the rent (due yesterday), Buy milk (due yesterday, but done)<br/>and Book the flights (due tomorrow)"]) -- "The reminder job runs" --> send["Send Alice a reminder that lists Pay the rent"]
+    send -- "The job runs again on the same day" --> skip["Send Alice nothing"]
+    note_1["<b>The job can safely run twice</b><br/>• Edge-case: the scheduler retries a job that crashed, so a second run on the same day is normal."]:::note
+    skip -.- note_1
 
     classDef note fill:#fdf6e3,stroke:#c9a227,color:#333,text-align:left
-
 \`\`\`
 
 ### 2. Alice keeps ignoring a todo
@@ -87,32 +78,30 @@ skip -.- note_1
 Groups: "Remind the user".
 
 \`\`\`mermaid
+%%{init: {"flowchart": {"wrappingWidth": 900}}}%%
 flowchart TD
-start(["Alice was reminded of Pay the rent three times"]) -- "The reminder job runs" --> skip["Leave Pay the rent out of the reminder"]
-skip -- "Alice changes the due date of Pay the rent" --> again["Remind Alice of it again, once the new due date has passed"]
-note_1["<b>A new due date starts the count again</b><br/>• Edge-case: when no todo is left to remind, Alice gets no reminder at all."]:::note
-skip -.- note_1
+    start(["Alice was reminded of Pay the rent three times"]) -- "The reminder job runs" --> skip["Leave Pay the rent out of the reminder"]
+    skip -- "Alice changes the due date of Pay the rent" --> again["Remind Alice of it again, once the new due date has passed"]
+    note_1["<b>A new due date starts the count again</b><br/>• Edge-case: when no todo is left to remind, Alice gets no reminder at all."]:::note
+    skip -.- note_1
 
     classDef note fill:#fdf6e3,stroke:#c9a227,color:#333,text-align:left
-
 \`\`\`
 
 ### Other decisions
 
-- The reminder is an email, since most users don't open the app every day (the user's
-  choice). Alternative: a badge in the app.
-- Every morning means 8 AM in the time zone of the user (the user's choice). Alternative:
-  8 AM UTC for everyone.
-- Open: should a user be able to snooze a reminder? Proposal: no, changing the due date
-  serves the same purpose.
-  """
-  `;
+- The reminder is an email, since most users don't open the app every day (the user's choice).
+  Alternative: a badge in the app.
+- Every morning means 8 AM in the time zone of the user (the user's choice). Alternative: 8 AM UTC
+  for everyone.
+- Open: should a user be able to snooze a reminder? Proposal: no, changing the due date serves the
+  same purpose.
+`;
 
-<CodeSnippet
-  title="extra/spec/scenarios/s030_a_user_is_reminded_of_overdue_todos/scenario.py"
-  lang="python"
+<MarkdownDoc
+  title="doc/spec/scenarios/s030_a_user_is_reminded_of_overdue_todos.md"
   addMb
-  code={draftScenario}
+  markdown={draftScenario}
 />
 
 Note that the draft scenario does not decide on the code. That is left to the tests, as explained in the next chapter.
@@ -140,12 +129,7 @@ An email that tells a user about their overdue todos. A user gets at most one re
 An item in a todo list, with a title, an optional due date and a done flag.
 `;
 
-<CodeSnippet
-  title="extra/spec/design/glossary.md"
-  lang="markdown"
-  addMb
-  code={glossary}
-/>
+<MarkdownDoc title="extra/spec/design/glossary.md" addMb markdown={glossary} />
 
 ## ADR cards
 
@@ -165,34 +149,27 @@ them capture a set of related concerns.
 In our example todo app, the reminder job raises a concern that goes beyond reminders: a scheduled job may run twice. Rather than explaining this in the scenario, I write an ADR card about it, and let the scenario refer to the card.
 
 export const adrCard = `
-import sunya
+# Scheduled jobs
 
-scenario = sunya.add_scenario("scheduled_jobs")
+## Concern
 
-markdown_node = sunya.add_markdown_node(scenario, "Scheduled jobs")
+The scheduler runs the jobs of the todo app (such as the reminder job) at fixed times. It retries a
+job that crashed, and during a deploy, two instances of the app may run the same job. A job that
+sends emails must never send the same email twice.
 
-markdown_node.markdown = """
+## Decision
 
-# Concern
+Every scheduled job is idempotent. Before a job does its work for a user, it records this work in
+the database, under a unique key. A second run of the job finds the record, and skips the user.
 
-The scheduler runs the jobs of the todo app (such as the reminder job) at fixed times.
-It retries a job that crashed, and during a deploy, two instances of the app may run
-the same job. A job that sends emails must never send the same email twice.
-
-# Decision
-
-Every scheduled job is idempotent. Before a job does its work for a user, it records
-this work in the database, under a unique key. A second run of the job finds the record,
-and skips the user.
-
-# Details
+## Details
 
 \`\`\`mermaid
 sequenceDiagram
-participant Scheduler
-participant Job as Reminder job
-participant DB as Database
-participant Mail as Mail service
+    participant Scheduler
+    participant Job as Reminder job
+    participant DB as Database
+    participant Mail as Mail service
 
     Scheduler->>Job: run
     loop each user
@@ -203,26 +180,21 @@ participant Mail as Mail service
             Job->>Mail: send the reminder, after the commit
         end
     end
-
 \`\`\`
 
-The unique key of the reminder job is the user and the date (in the time zone of the
-user). When the email can't be sent, the job deletes the record, so that the next run
-tries again.
+The unique key of the reminder job is the user and the date (in the time zone of the user). When
+the email can't be sent, the job deletes the record, so that the next run tries again.
 
-# Consequences
+## Consequences
 
-A job can run any number of times. When the app crashes between storing the record
-and sending the email, the email is lost for that day: we prefer a missed reminder
-over a duplicate one.
-"""
+A job can run any number of times. When the app crashes between storing the record and sending the
+email, the email is lost for that day: we prefer a missed reminder over a duplicate one.
 `;
 
-<CodeSnippet
-  title="extra/spec/adr_cards/scheduled_jobs/card.py"
-  lang="python"
+<MarkdownDoc
+  title="doc/spec/adr_cards/scheduled_jobs.md"
   addMb
-  code={adrCard}
+  markdown={adrCard}
 />
 
 Because the decisions are discussed and recorded before any test or code depends on them, the AI can follow the
@@ -276,12 +248,7 @@ Code units:
   overdue todos that were reminded less than three times since their last due date.
   `;
 
-<CodeSnippet
-  title="extra/spec/design/test_plan.md"
-  lang="markdown"
-  addMb
-  code={testPlan}
-/>
+<MarkdownDoc title="extra/spec/design/test_plan.md" addMb markdown={testPlan} />
 
 The code units in the test-plan are not chosen arbitrarily: what the tests import (e.g. the action file that defines
 an error) implies which code units exist, and where they live. In other words, the tests are the spec of the code

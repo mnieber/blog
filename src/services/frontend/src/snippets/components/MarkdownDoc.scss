@@ -1,0 +1,43 @@
+.MarkdownDoc {
+  @apply border border-gray-200 rounded;
+
+  .MarkdownDoc__Title {
+    @apply bg-[#fafafa];
+    @apply text-sm;
+    @apply p-2;
+    @apply border-b border-gray-200;
+  }
+
+  .MarkdownDoc__Body {
+    @apply px-6 py-4;
+    font-size: 17px;
+
+    // The headings of the document are smaller than the headings of the post, so
+    // that they don't compete with them.
+    h1 {
+      @apply text-xl font-medium;
+      @apply mt-4 mb-3;
+    }
+
+    h2 {
+      @apply text-lg font-medium;
+      @apply mt-6 mb-3;
+    }
+
+    h3 {
+      @apply text-base font-semibold;
+      @apply mt-6 mb-2;
+    }
+
+    h1:first-child,
+    h2:first-child,
+    h3:first-child {
+      @apply mt-0;
+    }
+
+    p:last-child,
+    ul:last-child {
+      @apply mb-0;
+    }
+  }
+}

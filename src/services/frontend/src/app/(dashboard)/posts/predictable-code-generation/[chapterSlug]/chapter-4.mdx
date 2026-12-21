@@ -43,15 +43,8 @@ it can reach each user at 8 AM in their own time zone (a decision from the desig
 phases). The call-outs mention this and refer to the ADR card, while the milestones and their edge-cases are gone.
 
 export const finalScenario = `
-import sunya
+# A user is reminded of their overdue todos
 
-scenario = sunya.add_scenario("s030_a_user_is_reminded_of_overdue_todos")
-
-markdown_node = sunya.add_markdown_node(
-scenario, "A user is reminded of their overdue todos"
-)
-
-markdown_node.markdown = """
 Status: done
 
 A user who forgets about a todo should not have to discover this by themselves.
@@ -60,8 +53,9 @@ Therefore, the todo app sends a reminder email to each user who has overdue todo
 ## Diagram
 
 \`\`\`mermaid
+%%{init: {"flowchart": {"wrappingWidth": 900}}}%%
 flowchart TD
-start(["The scheduler runs the reminder job, every hour"]) --> user["Visit each user whose morning has started"]
+    start(["The scheduler runs the reminder job, every hour"]) --> user["Visit each user whose morning has started"]
 
     subgraph remind ["Remind the user"]
         user --> enabled{{"Did the user turn off reminders?"}}:::choice
@@ -81,16 +75,13 @@ start(["The scheduler runs the reminder job, every hour"]) --> user["Visit each 
 
     classDef choice color:#c9a227
     classDef note fill:#fdf6e3,stroke:#c9a227,color:#333,text-align:left
-
 \`\`\`
-"""
 `;
 
-<CodeSnippet
-  title="extra/spec/scenarios/s030_a_user_is_reminded_of_overdue_todos/scenario.py"
-  lang="python"
+<MarkdownDoc
+  title="doc/spec/scenarios/s030_a_user_is_reminded_of_overdue_todos.md"
   addMb
-  code={finalScenario}
+  markdown={finalScenario}
 />
 
 I review the final scenarios, and when I approve them, the test plan has served its purpose and is wiped. The
