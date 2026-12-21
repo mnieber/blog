@@ -1,6 +1,11 @@
-Next, we ask the AI to split the tests in batches, enable these batches one by one, and generate the code so
-that it passes the tests for that batch. The AI will base the code on the building blocks - and their related
-instructions - that are contained in the composable solutions.
+When the specs (including the tests) are ready, the AI generates the code. Finally, it converts the draft scenarios
+into final scenarios that describe what was built.
+
+## Generating the code
+
+The AI enables the tests in batches, and generates the code so that it passes the tests for that batch. The
+AI bases the code on the building blocks - and their related instructions - that are contained in the composable
+solutions, and on the ADR cards.
 
 Among these instructions, the most important one is to create (what I call) focussed feature-packages that
 contain focussed files. A feature-package encapsulates one particular functionality or concept of the
@@ -11,7 +16,11 @@ models (plain data-structures, almost no logic), actions (functions that change 
 the code is split up in this way, we counter the tendency of the AI agent to keep adding more features to the
 same files (which leads to slop code).
 
-# AI-refactoring the code (optional)
+When the specs and the tests don’t settle a choice, the AI picks a sensible option, and mentions it in its report
+(or asks me, when the choice matters to the design). When such a choice adds behaviour that no test covers, it also
+says so.
+
+## Refactoring the code (optional)
 
 The AI agent does a great job at creating focussed feature-packages and files, but it will
 sometimes create a large action file that does the work of an entire feature-package. When this happens, it’s
@@ -19,148 +28,83 @@ because a feature-package was missing. I identify these cases by listing the n b
 code base, and ask the agent to split up the big file by introducing a new feature-package (with a name
 suggested by me).
 
-# AI-generating high-level scenarios
+## Converting the drafts into final scenarios
 
-At this point, our application requirements are encoded in the test-suite, but it would still be nice to have
-a user-friendly high-level description of the features. Neither the design doc nor the workflow-tests serve
-that purpose very well. Therefore, I ask my AI to create scenario documents that
-explain the main features and workflows, while leaving out the edge-cases and details (an interested user can
-consult the workflow-tests for those). As the scenarios are created, the related parts are deleted from the
-design doc (until eventually the design doc is empty).
+When the code is done, the AI converts the draft scenarios into final scenarios that describe what was built:
 
-For capturing scenarios I use a special tool called [sunya](https://github.com/mnieber/sunya), but you can of
-course create your own format. My scenarios start with a `run_scenario` function that explains a workflow by
-walking through pseudo-code. Next, there is a Markdown description of the scenario steps, followed by a sequence
-diagram. All these three components overlap, but they also complement each other in nice ways. Below is the
-scenario for the reminders of our todo app, and the Markdown document that sunya generates from it.
+- it brings the introduction, the flow chart and its call-outs up to date with the decisions that were made in
+  the later phases, including the choices that were made while writing the code;
+- it moves what the reader needs to understand the high-level design from the design notes into the call-outs.
+  The rest (such as the edge-cases) is covered by the tests;
+- it removes the design notes, and sets the status of the scenario to `done`.
 
-export const scenario = `
+Below is the final version of the reminders scenario. Compared to the draft, the job now runs every hour, so that
+it can reach each user at 8 AM in their own time zone (a decision from the design notes, worked out in the later
+phases). The call-outs mention this and refer to the ADR card, while the milestones and their edge-cases are gone.
+
+export const finalScenario = `
 import sunya
-from sunya import C as c
-from sunya import R as r
-from sunya import goal, it, the
 
-scenario = sunya.add_scenario("s03_a_user_is_reminded_of_overdue_todos")
-
-def run_scenario():
-r.user = c.External.Actors.User
-r.scheduler = c.External.Systems.Scheduler
-r.send_reminders_action = c.Reminders.Actions.SendReminders
-r.get_todos_to_remind_rule = c.Reminders.Rules.GetTodosToRemind
-r.reminder = c.Reminders.Models.Reminder
-r.user_settings = c.Users.Models.UserSettings
-
-    with goal().remind_the(r.user).of_their(r.overdue_todos):
-
-        # The reminder job sends the reminders
-        with the(r.scheduler).runs_the(r.send_reminders_action).every(r.morning):
-            with it().visits_each(r.user).who_enabled_reminders_in_their(
-                r.user_settings
-            ):
-                it().skips_the(r.user).if_there_is_a(r.reminder).of_today()
-                it().calls(r.get_todos_to_remind_rule).to_find_the(r.overdue_todos)
-                it().sends_a(r.reminder).that_lists_the(r.overdue_todos)
-                it().stores_the(r.reminder)
-
-        # The user acts on the reminder
-        with the(r.user).reads_the(r.reminder):
-            it().marks_a(r.todo).as_done().or_changes_its(r.due_date)
+scenario = sunya.add_scenario("s030_a_user_is_reminded_of_overdue_todos")
 
 markdown_node = sunya.add_markdown_node(
-    scenario, "A user is reminded of their overdue todos"
+scenario, "A user is reminded of their overdue todos"
 )
 
 markdown_node.markdown = """
+Status: done
+
 A user who forgets about a todo should not have to discover this by themselves.
 Therefore, the todo app sends a reminder email to each user who has overdue todos.
 
-### Steps
-
-#### The reminder job sends the reminders
-
-Every morning, the scheduler runs the reminder job. For each user who did not turn
-off reminders in their settings, the job finds the overdue todos (in all todo lists
-of the user), and sends one reminder that lists them. The reminder is stored, so that
-a user gets at most one reminder per day, and is reminded of the same todo at most
-three times.</br>
-
-#### The user acts on the reminder
-
-The user marks the todo as done, or gives it a new due date.
-
-### Diagram
+## Diagram
 
 \`\`\`mermaid
-sequenceDiagram
-participant Scheduler
-participant SendReminders as SendReminders (action)
-participant GetTodosToRemind as GetTodosToRemind (rule)
-actor User
+flowchart TD
+start(["The scheduler runs the reminder job, every hour"]) --> user["Visit each user whose morning has started"]
 
-    Scheduler->>SendReminders: send_reminders()
-    loop each user with reminders enabled
-        SendReminders->>GetTodosToRemind: get_todos_to_remind(user)
-        GetTodosToRemind-->>SendReminders: overdue todos
-        SendReminders->>User: reminder email
+    subgraph remind ["Remind the user"]
+        user --> enabled{{"Did the user turn off reminders?"}}:::choice
+        enabled -- no --> overdue["Find the overdue todos of the user"]
+        overdue --> any{{"Is there a todo to remind?"}}:::choice
+        any -- yes --> send["Send one reminder that lists them"]
     end
-    User->>User: mark todo as done, or change due date
+
+    send --> act["The user marks a todo as done, or changes its due date"]
+
+    note_1["<b>The morning is the user's own</b><br/>• The reminder is sent at 8 AM in the time zone of the user's settings."]:::note
+    user -.- note_1
+    note_2["<b>A todo is overdue when its due date has passed</b><br/>• A todo that is done, or that has no due date, is never overdue.<br/>• The reminder covers all the todo lists of the user."]:::note
+    overdue -.- note_2
+    note_3["<b>Reminders don't become spam</b><br/>• A user gets at most one reminder per day, also when the job runs twice (see the ADR card Scheduled jobs).<br/>• A user is reminded of the same todo at most three times. A new due date starts the count again."]:::note
+    send -.- note_3
+
+    classDef choice color:#c9a227
+    classDef note fill:#fdf6e3,stroke:#c9a227,color:#333,text-align:left
 
 \`\`\`
 """
 `;
 
-export const scenarioMarkdown = `
-[comment]: <> (This file is auto-generated. Do not edit directly.)
+<CodeSnippet
+  title="extra/spec/scenarios/s030_a_user_is_reminded_of_overdue_todos/scenario.py"
+  lang="python"
+  addMb
+  code={finalScenario}
+/>
 
-# s03_a_user_is_reminded_of_overdue_todos
+I review the final scenarios, and when I approve them, the test plan has served its purpose and is wiped. The
+glossary is never wiped: the AI checks that the concepts of the feature are in it, and that their entries match the
+final design.
 
-## A user is reminded of their overdue todos
+## Updating the code-base
 
-A user who forgets about a todo should not have to discover this by themselves.
-Therefore, the todo app sends a reminder email to each user who has overdue todos.
+When the requirements change, we repeat the entire process: the affected scenarios go from `done` back to `drafted`,
+and the new behaviour is designed in them. Since the changes of a draft scenario are its diff with the last `done`
+version, the AI knows exactly which parts of the scenario need tests and code.
 
-### Steps
-
-#### The reminder job sends the reminders
-
-Every morning, the scheduler runs the reminder job. For each user who did not turn
-off reminders in their settings, the job finds the overdue todos (in all todo lists
-of the user), and sends one reminder that lists them. The reminder is stored, so that
-a user gets at most one reminder per day, and is reminded of the same todo at most
-three times.</br>
-
-#### The user acts on the reminder
-
-The user marks the todo as done, or gives it a new due date.
-
-### Diagram
-
-\`\`\`mermaid
-sequenceDiagram
-...
-\`\`\`
-`;
-
-<TabView
-  titles={[
-    "extra/spec_src/scenarios/s03_a_user_is_reminded_of_overdue_todos/scenario.py",
-    "doc/spec/scenarios/s03_a_user_is_reminded_of_overdue_todos.md",
-  ]}
->
-  <CodeSnippet lang="python" code={scenario} />
-  <CodeSnippet lang="markdown" code={scenarioMarkdown} />
-</TabView>
-
-The pseudo-code in `run_scenario` refers to the code units of the application (e.g.
-`c.Reminders.Actions.SendReminders`), so that the scenario also serves as a map of the code-base. But remember
-that you can create your own scenario format if you don't like mine.
-
-Once the scenarios are generated, we can delete the design doc (which should be empty) and test plan.
-
-# Updating the code-base using fast-tracking
-
-If the requirements change, then we repeat the entire process. We ask the AI to write and/or update
-workflow-tests, to update the scenarios, and finally to update the code so that all tests are green again.
-When an update is easy because it fits perfectly in the existing structure then you can ask the agent to fast-track the
-changes, which means that you review all the work (the design, the tests and the code) afterwards. This speeds
-up the process.
+When an update is easy because it fits perfectly in the existing structure then you can ask the agent to fast-track
+the changes, e.g. “fast-track to the tests”. The agent then does all the phases up to and including that phase in
+one go, without stopping for my reviews in between. It still stops to ask me about design questions, though. At the
+end, it lists the decisions that it made on my behalf, together with the alternatives that it didn’t pick, so that I
+can ask it to switch to one of them.

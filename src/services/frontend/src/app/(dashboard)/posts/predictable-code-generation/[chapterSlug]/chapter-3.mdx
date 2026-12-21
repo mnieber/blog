@@ -1,122 +1,315 @@
-Below, I will explain my process for creating scenarios and workflow-tests, and provide examples. The steps in
-the process lead to a spec (that includes automated tests) that allows the AI to produce high quality code. As a
-running example, I will use a familiar todo app that gets a new feature: reminders for overdue todos.
+Below, I will explain my process for writing the specs, and provide examples. As a running example, I will use a
+familiar todo app that gets a new feature: reminders for overdue todos.
 
-## The (throw-away) design document
+A new feature goes through five phases: design, test-plan, tests, code and scenario-cleanup. The first three phases produce the specs, and are described in this chapter:
 
-The design document is a temporary document that contains a brain-dump of our ideas for new features. I prefer
-to organize it in milestones that each describe a workflow in which a user (or application sub-system) achieves
-a goal, e.g. “a user is reminded of their overdue todos”. The milestone describes both the typical use-case and
-edge-cases.
+- in the design phase, I collaborate with the agent on writing the scenarios and the ADR cards
+- in the test-plan phase, the agent creates a high-level plan for how to test the new features
+- in the tests phases, the agent writes the actual tests
 
-An important element of the design document is a glossary that briefly describes the main concepts. This lays
-the conceptual groundwork for the application code, and it allows the milestones to be brief and dry.
-Especially in the initial stages of the code-base, the usefulness of a glossary cannot be overstated, don’t
-skip it!
+The other phases are described in the next chapter.
 
-export const designDoc = `
-# Design: the todo app
+## From brainstorms to readable scenarios
 
-## Glossary
+A scenario describes how a user (or a sub-system) achieves a goal, such as “a user is reminded of their overdue
+todos”. Each scenario contains one or more flow-charts that show a workflow. It aims to leave out the edge-cases and details, and just present the big picture. However, since details sometimes do matter, the flow-charts have call-outs that list the important ones.
 
-- **Todo list**: a named list of todos that is owned by a user.
-- **Todo**: an item in a todo list, with a title, an optional due date and a done flag.
-- **Overdue todo**: a todo that is not done, and whose due date has passed.
-- **Reminder**: an email that tells a user about their overdue todos.
+Each scenario has a status on its first line:
 
-## MS-3: A user is reminded of their overdue todos
+- `drafted`: the scenario describes features that are designed, but not yet covered by the test-plan. Draft
+  scenarios have a section called “Design notes”, which holds what the final scenario will leave to the tests, or what is only needed while the feature is being made;
+- `planned`: the test-plan covers all the changes in the scenario, but the code isn’t written yet;
+- `done`: the scenario describes what was built. When a scenario is moved to `done` we drop the design notes.
+
+I write my scenarios in Python files that are rendered into Markdown documents by a tool called
+[sunya](https://github.com/mnieber/sunya), but you can of course use plain Markdown files or create your own
+format. Below is the draft scenario for the reminders of our todo app.
+
+export const draftScenario = `
+import sunya
+
+scenario = sunya.add_scenario("s030_a_user_is_reminded_of_overdue_todos")
+
+markdown_node = sunya.add_markdown_node(
+scenario, "A user is reminded of their overdue todos"
+)
+
+markdown_node.markdown = """
+Status: drafted
 
 A user who forgets about a todo should not have to discover this by themselves.
+Therefore, the todo app sends a reminder email to each user who has overdue todos.
 
-1. Every morning, the reminder job sends a reminder to each user who has overdue todos.
-   1. The reminder lists the overdue todos of all the todo lists of the user.
-   2. A todo that is done, or that has no due date, is never overdue.
-   3. A user gets at most one reminder per day, also when the job runs twice.
-2. The user can turn off reminders in their settings.
-3. The user is reminded of the same todo at most three times. When the user changes
-   the due date of the todo, the count starts again.
-   `;
+## Diagram
+
+\`\`\`mermaid
+flowchart TD
+start(["The scheduler runs the reminder job, every morning"]) --> user["Visit each user"]
+
+    subgraph remind ["Remind the user"]
+        user --> enabled{{"Did the user turn off reminders?"}}:::choice
+        enabled -- no --> overdue["Find the overdue todos of the user"]
+        overdue --> any{{"Is there a todo to remind?"}}:::choice
+        any -- yes --> send["Send one reminder that lists them"]
+    end
+
+    send --> act["The user marks a todo as done, or changes its due date"]
+
+    note_1["<b>A todo is overdue when its due date has passed</b><br/>• A todo that is done, or that has no due date, is never overdue.<br/>• The reminder covers all the todo lists of the user."]:::note
+    overdue -.- note_1
+    note_2["<b>Reminders don't become spam</b><br/>• A user gets at most one reminder per day.<br/>• A user is reminded of the same todo at most three times."]:::note
+    send -.- note_2
+
+    classDef choice color:#c9a227
+    classDef note fill:#fdf6e3,stroke:#c9a227,color:#333,text-align:left
+
+\`\`\`
+
+## Design notes (to be dropped)
+
+### 1. Alice is reminded of her overdue todo
+
+Groups: "Remind the user".
+
+\`\`\`mermaid
+flowchart TD
+start(["Alice has Pay the rent (due yesterday), Buy milk (due yesterday, but done) and Book the flights (due tomorrow)"]) -- "The reminder job runs" --> send["Send Alice a reminder that lists Pay the rent"]
+send -- "The job runs again on the same day" --> skip["Send Alice nothing"]
+note_1["<b>The job can safely run twice</b><br/>• Edge-case: the scheduler retries a job that crashed, so a second run on the same day is normal."]:::note
+skip -.- note_1
+
+    classDef note fill:#fdf6e3,stroke:#c9a227,color:#333,text-align:left
+
+\`\`\`
+
+### 2. Alice keeps ignoring a todo
+
+Groups: "Remind the user".
+
+\`\`\`mermaid
+flowchart TD
+start(["Alice was reminded of Pay the rent three times"]) -- "The reminder job runs" --> skip["Leave Pay the rent out of the reminder"]
+skip -- "Alice changes the due date of Pay the rent" --> again["Remind Alice of it again, once the new due date has passed"]
+note_1["<b>A new due date starts the count again</b><br/>• Edge-case: when no todo is left to remind, Alice gets no reminder at all."]:::note
+skip -.- note_1
+
+    classDef note fill:#fdf6e3,stroke:#c9a227,color:#333,text-align:left
+
+\`\`\`
+
+### Other decisions
+
+- The reminder is an email, since most users don't open the app every day (the user's
+  choice). Alternative: a badge in the app.
+- Every morning means 8 AM in the time zone of the user (the user's choice). Alternative:
+  8 AM UTC for everyone.
+- Open: should a user be able to snooze a reminder? Proposal: no, changing the due date
+  serves the same purpose.
+  """
+  `;
 
 <CodeSnippet
-  title="extra/spec_src/design/design.md"
-  lang="markdown"
+  title="extra/spec/scenarios/s030_a_user_is_reminded_of_overdue_todos/scenario.py"
+  lang="python"
   addMb
-  code={designDoc}
+  code={draftScenario}
 />
 
-When you are done with the design document then you should ask your AI to review it. I always use the phrase
-“don’t focus too much on details, but catch weaknesses and gaps in the main features and workflows”.
+Note that the draft scenario does not decide on the code. That is left to the tests, as explained in the next chapter.
 
-## The (throw-away) test plan
+## The glossary
 
-When the design document is ready, ask your AI to translate it into a test plan that describes how the features
-will be tested. The AI is instructed to divide the test plan into batches. For each batch it should tell you what
-will be tested, and which application code units will be exercised by these tests.
+An important element of the specs is a glossary that briefly describes the main concepts. This lays the
+conceptual groundwork for the application code, and it allows the scenarios to be brief and DRY. When a design
+introduces a new concept, or changes the meaning of an existing one, the glossary is updated. Especially in the
+initial stages of the code-base, the usefulness of a glossary cannot be overstated, don’t skip it!
 
-export const testPlan = `
-# Test plan: MS-3 (reminders)
+export const glossary = `
+# Glossary
 
-The "Exercises" lists name the code units that the tests import or run, as paths
-relative to \`src/\`.
+### Overdue todo
 
-## 1. Overdue todos
+A todo that is not done, and whose due date has passed.
 
-1. A todo whose due date has passed is overdue; a todo that is done, or that has
-   no due date, is not.
-   - Exercises: \`todos/rules/get_overdue_todos.py\`.
+### Reminder
 
-## 2. Sending reminders
+An email that tells a user about their overdue todos. A user gets at most one reminder per day.
 
-1. The reminder job sends one reminder per user, that lists the overdue todos of
-   all the todo lists of the user. A user without overdue todos gets no reminder.
-   - Exercises: \`reminders/actions/send_reminders.py\`, \`reminders/models/reminder.py\`.
-2. When the job runs twice on the same day, it sends no second reminder.
-3. A user who turned off reminders gets no reminder.
-   - Exercises: \`users/models/user_settings.py\`.
+### Todo
 
-## 3. The reminder limit (impl)
-
-1. After three reminders about the same todo, the todo is no longer listed. When
-   the due date changes, the todo is listed again.
-   - Exercises: \`reminders/rules/get_todos_to_remind.py\`.
-     `;
+An item in a todo list, with a title, an optional due date and a done flag.
+`;
 
 <CodeSnippet
-  title="extra/spec_src/design/test_plan.md"
+  title="extra/spec/design/glossary.md"
+  lang="markdown"
+  addMb
+  code={glossary}
+/>
+
+## ADR cards
+
+A scenario describes _what_ the application does, not the mechanisms behind it. I decide on the mechanisms by
+brainstorming with the agent. I ask the agent to capture our decisions in ADR cards (Architecture Decision
+Records). This documentation is important because without it, it's easy to lose the overview of the system.
+Offloading the architecture to the ADRs also helps to keep the scenarios simple. An ADR card describes:
+
+- **the concern**: the problem that needs an architectural decision;
+- **the decision**: how we address the concern;
+- **the details**: how the decision is implemented, often with a diagram;
+- **the consequences**: what we gain and what we give up.
+
+As a small detail: in my experience, it works well to not limit ADRs to single concerns and decisions, but to let
+them capture a set of related concerns.
+
+In our example todo app, the reminder job raises a concern that goes beyond reminders: a scheduled job may run twice. Rather than explaining this in the scenario, I write an ADR card about it, and let the scenario refer to the card.
+
+export const adrCard = `
+import sunya
+
+scenario = sunya.add_scenario("scheduled_jobs")
+
+markdown_node = sunya.add_markdown_node(scenario, "Scheduled jobs")
+
+markdown_node.markdown = """
+
+# Concern
+
+The scheduler runs the jobs of the todo app (such as the reminder job) at fixed times.
+It retries a job that crashed, and during a deploy, two instances of the app may run
+the same job. A job that sends emails must never send the same email twice.
+
+# Decision
+
+Every scheduled job is idempotent. Before a job does its work for a user, it records
+this work in the database, under a unique key. A second run of the job finds the record,
+and skips the user.
+
+# Details
+
+\`\`\`mermaid
+sequenceDiagram
+participant Scheduler
+participant Job as Reminder job
+participant DB as Database
+participant Mail as Mail service
+
+    Scheduler->>Job: run
+    loop each user
+        Job->>DB: insert the Reminder (user, date)
+        alt the Reminder exists
+            DB-->>Job: unique key violation: skip the user
+        else
+            Job->>Mail: send the reminder, after the commit
+        end
+    end
+
+\`\`\`
+
+The unique key of the reminder job is the user and the date (in the time zone of the
+user). When the email can't be sent, the job deletes the record, so that the next run
+tries again.
+
+# Consequences
+
+A job can run any number of times. When the app crashes between storing the record
+and sending the email, the email is lost for that day: we prefer a missed reminder
+over a duplicate one.
+"""
+`;
+
+<CodeSnippet
+  title="extra/spec/adr_cards/scheduled_jobs/card.py"
+  lang="python"
+  addMb
+  code={adrCard}
+/>
+
+Because the decisions are discussed and recorded before any test or code depends on them, the AI can follow the
+existing cards in later features, which keeps it from inventing a new mechanism for a problem that was solved
+before.
+
+## The (throw-away) test-plan
+
+The AI translates the draft scenarios into a test-plan that describes how the features will be tested. It finds
+the changes of each draft scenario with `git diff`, and makes sure that every change is covered. The tests are grouped in batches, and for each batch, the plan lists the test files and the code units (actions, rules, models, and the errors that they define) that the tests exercise. This forces the agent to think upfront about the code-structure, which in turn helps us to identify structural problems early (i.e. some part of the application may turn out to be hard to test).
+
+export const testPlan = `
+# Test-plan
+
+## Reminders for overdue todos
+
+A user gets a reminder email every morning that lists their overdue todos (draft s030).
+
+### Coverage of the changes of the drafts
+
+- s030, which todos are overdue: A \`test_a_done_todo_is_not_overdue.py\`,
+  \`test_a_todo_without_a_due_date_is_not_overdue.py\`.
+- s030, one reminder per user for all their todo lists, also when the job runs twice:
+  B \`test_a_user_is_reminded_of_overdue_todos.py\`.
+- s030, a user who turned off reminders: B \`test_a_user_turns_off_reminders.py\`.
+- s030, at most three reminders per todo, and a new due date starts the count again:
+  C \`test_a_user_is_reminded_of_a_todo_at_most_three_times.py\`.
+- The glossary needs no tests of its own.
+
+## Batch A: overdue todos
+
+Code units:
+
+- \`todos/rules/get_overdue_todos.py\`: \`get_overdue_todos(user, today) -> list[Todo]\`.
+
+## Batch B: sending reminders
+
+Code units:
+
+- \`reminders/models/reminder.py\`: \`Reminder\` (the user, the date, the todos), unique on
+  the user and the date (see the ADR card Scheduled jobs).
+- \`reminders/actions/send_reminders.py\`: \`send_reminders()\`, which sends the reminders
+  of the users whose morning has started.
+- \`users/models/user_settings.py\`: \`reminders_enabled\` and \`time_zone\`.
+
+## Batch C: the reminder limit (impl)
+
+Code units:
+
+- \`reminders/rules/get_todos_to_remind.py\`: \`get_todos_to_remind(user, today)\`, the
+  overdue todos that were reminded less than three times since their last due date.
+  `;
+
+<CodeSnippet
+  title="extra/spec/design/test_plan.md"
   lang="markdown"
   addMb
   code={testPlan}
 />
 
-Asking about the code units allows you to get a rough idea of the implementation direction. E.g. since the test
-plan mentions `reminders/rules/get_todos_to_remind.py`, we know that the AI is properly separating the logic
-for finding the reminders from the logic for sending them.
-In my experience these implementation choices are usually correct (they are logical consequences of the design doc),
-but it’s still important to know about them early on so that you can steer the AI in the right direction.
+The code units in the test-plan are not chosen arbitrarily: what the tests import (e.g. the action file that defines
+an error) implies which code units exist, and where they live. In other words, the tests are the spec of the code
+structure. This is why the draft scenarios don’t decide on the code units: it’s better to let the act of designing
+the tests inform the structure of the code.
 
-The test-plan can propose both regular tests (in /tests) and e2e-tests (in /e2e_tests). The e2e_tests can
-either use fakes at the boundaries (e.g. a fake git, docker compose, etc) or test against the real
-dependencies.
+Reading the code units gives you a rough idea of the implementation direction. E.g. since the test-plan mentions
+`reminders/rules/get_todos_to_remind.py`, we know that the AI is properly separating the logic for finding the
+reminders from the logic for sending them. In my experience these implementation choices are usually correct
+(they are logical consequences of the specs), but it’s still good to see them early on, so that you can steer the
+AI in the right direction. When I approve the test-plan, the draft scenarios go to `planned`.
 
-## AI-generating workflow-tests
+## Generating workflow-tests
+
+Next, the AI writes all the tests of the test-plan, batch by batch. The tests stay disabled until their code is
+written.
 
 ### What is a workflow-test?
 
-I use the term workflow-test for an automated test that simulates a particular path through the application
-code, e.g. `test_a_user_is_reminded_of_overdue_todos`. This test is powered by a TestEnv class: a custom
-fixture that is tailor-made to execute a particular workflow. The test _never calls the application code
-directly_, it only calls the test-env.
+The AI writes the tests in a particular style that I call workflow-tests. A workflow-test simulates a particular
+path through the application code, e.g. `test_a_user_is_reminded_of_overdue_todos`. It is powered by a TestEnv
+class: a custom fixture that is tailor-made to execute a particular workflow. The test _never calls the application
+code directly_, it only calls the test-env. In turn, the test-env calls the application code and stores the
+results. Finally, the workflow test makes assertions on the contents of the test-env.
 
-In turn, the test-env calls the application code and stores the results. Finally, the workflow test makes
-assertions on the contents of the test-env.
-
-### The test-env makes workflow-tests read like a script
-
-Workflow-tests are highly readable because they call TestEnv methods that read like the elements of a script.
-Below you see the workflow-test for the reminders. It consists of steps. Each step starts with a comment that
-says what happens and what we expect, followed by `env.step(...)` with the calls to the test-env, and finally
-the assertions. The `env.step` function does nothing (it returns `True`), but it groups the calls of a step,
-so that each step looks the same.
+Workflow-tests read like a script. Each step starts with a comment that says what happens and what we expect,
+followed by `env.step(...)` with the calls to the test-env, and finally the assertions. The `env.step` function
+does nothing (it returns `True`), but it groups the calls of a step, so that each step looks the same.
 
 export const workflowTest = `
 from reminders_tests.reminders_test_env import Context, TestEnv
@@ -130,7 +323,7 @@ env = create_env(context)
     # Alice has a todo that was due yesterday, a todo that was due yesterday but
     # is done, and a todo that is due tomorrow. Bob has no todos.
     if env.step(
-        env.set_today("2026-03-10"),
+        env.set_now("2026-03-10 08:00"),
         env.add_user("alice"),
         env.add_todos(
             "alice",
@@ -168,7 +361,7 @@ env = create_env(context)
     # Alice should be reminded of both todos that are now overdue.
     if env.step(
         env.forget_the_sent_emails(),
-        env.set_today("2026-03-12"),
+        env.set_now("2026-03-12 08:00"),
         env.run_the_reminder_job(),
     ):
         assert env.reminded_todos("alice") == ["Pay the rent", "Book the flights"]
@@ -207,17 +400,12 @@ class TestEnv: # Stops pytest from trying to collect this base class as a test c
 
     # Actions
 
-    def set_today(self, date: str) -> None:
-        """Lets the application code believe that it's 9 AM on the date."""
-        self.context.time_machine.move_to(f"{date} 09:00", tick=False)
+    def set_now(self, moment: str) -> None:
+        """Lets the application code believe that it's this moment (UTC)."""
+        self.context.time_machine.move_to(moment, tick=False)
 
     def add_user(self, name: str) -> None:
         self.users[name] = UserFactory(username=name, email=f"{name}@example.com")
-
-    def turn_off_reminders(self, name: str) -> None:
-        settings = self.users[name].settings
-        settings.reminders_enabled = False
-        settings.save()
 
     def add_todos(self, name: str, todos: T.Dict[str, T.Dict[str, T.Any]]) -> None:
         """Adds a todo list with the todos to the user, where each todo is given by
@@ -262,87 +450,29 @@ class TestEnv: # Stops pytest from trying to collect this base class as a test c
 
 `;
 
-export const conftest = `
-import pytest
-from reminders_tests.reminders_test_env import Context
-
-@pytest.fixture
-def context(db, mailoutbox, time_machine): # The db fixture gives the test access to the database. The mailoutbox # fixture collects the emails that Django sends, and the time_machine # fixture lets the test set the current time.
-return Context(mailoutbox=mailoutbox, time_machine=time_machine)
-`;
-
-export const testWithoutEnv = `
-from reminders.actions.send_reminders import send_reminders
-from todos.factories import TodoFactory, TodoListFactory
-from users.factories import UserFactory
-
-def test_a_user_is_reminded_of_overdue_todos(db, mailoutbox, time_machine):
-time_machine.move_to("2026-03-10 09:00", tick=False)
-alice = UserFactory(username="alice", email="alice@example.com")
-todo_list = TodoListFactory(owner=alice)
-TodoFactory(todo_list=todo_list, title="Pay the rent", due_date="2026-03-09")
-TodoFactory(
-todo_list=todo_list, title="Buy milk", due_date="2026-03-09", is_done=True
-)
-TodoFactory(todo_list=todo_list, title="Book the flights", due_date="2026-03-11")
-UserFactory(username="bob", email="bob@example.com")
-
-    send_reminders()
-
-    reminders = [m for m in mailoutbox if m.subject.startswith("Reminder:")]
-    assert [m.to for m in reminders] == [["alice@example.com"]]
-    lines = [l for l in reminders[0].body.splitlines() if l.startswith("- ")]
-    assert [l[2:].rsplit(" (due ", 1)[0] for l in lines] == ["Pay the rent"]
-
-    mailoutbox.clear()
-    send_reminders()
-
-    assert [m for m in mailoutbox if m.subject.startswith("Reminder:")] == []
-
-    mailoutbox.clear()
-    time_machine.move_to("2026-03-12 09:00", tick=False)
-    send_reminders()
-
-    reminders = [m for m in mailoutbox if m.subject.startswith("Reminder:")]
-    lines = [l for l in reminders[0].body.splitlines() if l.startswith("- ")]
-    assert [l[2:].rsplit(" (due ", 1)[0] for l in lines] == [
-        "Pay the rent",
-        "Book the flights",
-    ]
-
-`;
-
 <TabView
   titles={[
     "test_a_user_is_reminded_of_overdue_todos.py",
     "reminders_test_env.py",
-    "conftest.py",
-    "The same test without a test-env",
   ]}
 >
   <CodeSnippet lang="python" code={workflowTest} />
   <CodeSnippet lang="python" code={testEnv} />
-  <CodeSnippet lang="python" code={conftest} />
-  <CodeSnippet lang="python" code={testWithoutEnv} />
 </TabView>
 
 The test-env hides the details that would otherwise make the test hard to read: the factories that create the
-database records, the fake clock, the email outbox, and the format of the reminder email. The last tab shows the
-same test without a test-env. It does exactly the same, but the story (“Alice is reminded once, and then again
-two days later”) is buried under these details. Note that if the developer wants to understand how the application code is
-called, then they can jump into the functions of the TestEnv class.
-
-The test-env also makes it cheap to add more tests. The test for turning off reminders only needs one new
-call (`env.turn_off_reminders("alice")`), and when the format of the reminder email changes, only
-`reminded_todos` needs to be updated. Finally, note the `Env` class at the bottom of the test file. When a test
-needs a special version of a test-env function (e.g. one that simulates a failing mail server), then it can
-override it there, so that this detail stays in the test that needs it.
+database records, the fake clock, the email outbox, and the format of the reminder email. This is useful even
+though I don’t review the tests: when a test fails, or when I want to know how the AI interpreted a scenario, I can
+read the test as a story, and jump into the functions of the TestEnv class to see how the application code is
+called. The test-env also makes it cheap to add more tests, and when a test needs a special version of a test-env
+function (e.g. one that simulates a failing mail server), then it overrides it in the `Env` class at the bottom of
+the test file, so that this detail stays in the test that needs it.
 
 ### Organization of the test files
 
-I divide my workflow-tests into “regular” and “impl” categories, and tell the AI to put tests for details and
-edge-cases into the “impl” directory. This way, a user who wants to get a basic understanding of the system
-can focus on the regular tests and skip the impl tests.
+Workflow-tests are divided into “regular” and “impl” categories. The regular tests explain the main workflows of a
+feature, while the tests for details and edge-cases go into the “impl” directory. Every test is put in its own
+file, and the test filename tells us roughly what is tested, so it’s easy to navigate them.
 
 export const testTree = `
 tests/reminders_tests/
@@ -358,13 +488,5 @@ tests/reminders_tests/
 `;
 
 <CodeSnippet title="tests/reminders_tests" lang="text" addMb code={testTree} />
-
-I found that AI is incredibly good at writing workflow-tests. I won’t try to explain, just try it out. The
-tendency of AI to write lots and lots of tests works in our favour, as long as we tell the AI to put every
-test in its own file. A workflow-test usually tests several things within the same test-function, so that the
-number of test files stays reasonable. Moreover, since the test filename tells us roughly what is tested, it’s
-easy to navigate them.
-
-### Testing frontend applications
 
 You can write workflow-tests for the frontend (I use React) using Playwright. AI does a great job there too.
