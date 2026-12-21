@@ -218,18 +218,65 @@ class TestEnv: # Stops pytest from trying to collect this base class as a test c
 
 `;
 
+export const testWithoutEnv = `
+from reminders.actions.send_reminders import send_reminders
+from todos.factories import TodoFactory, TodoListFactory
+from users.factories import UserFactory
+
+def test_a_user_is_reminded_of_overdue_todos(db, mailoutbox, time_machine):
+time_machine.move_to("2026-03-10 08:00", tick=False)
+alice = UserFactory(username="alice", email="alice@example.com")
+todo_list = TodoListFactory(owner=alice)
+TodoFactory(todo_list=todo_list, title="Pay the rent", due_date="2026-03-09")
+TodoFactory(
+todo_list=todo_list, title="Buy milk", due_date="2026-03-09", is_done=True
+)
+TodoFactory(todo_list=todo_list, title="Book the flights", due_date="2026-03-11")
+UserFactory(username="bob", email="bob@example.com")
+
+    send_reminders()
+
+    reminders = [m for m in mailoutbox if m.subject.startswith("Reminder:")]
+    assert [m.to for m in reminders] == [["alice@example.com"]]
+    lines = [l for l in reminders[0].body.splitlines() if l.startswith("- ")]
+    assert [l[2:].rsplit(" (due ", 1)[0] for l in lines] == ["Pay the rent"]
+
+    mailoutbox.clear()
+    send_reminders()
+
+    assert [m for m in mailoutbox if m.subject.startswith("Reminder:")] == []
+
+    mailoutbox.clear()
+    time_machine.move_to("2026-03-12 08:00", tick=False)
+    send_reminders()
+
+    reminders = [m for m in mailoutbox if m.subject.startswith("Reminder:")]
+    lines = [l for l in reminders[0].body.splitlines() if l.startswith("- ")]
+    assert [l[2:].rsplit(" (due ", 1)[0] for l in lines] == [
+        "Pay the rent",
+        "Book the flights",
+    ]
+
+`;
+
 <TabView
   titles={[
     "test_a_user_is_reminded_of_overdue_todos.py",
     "reminders_test_env.py",
+    "The same test without a test-env",
   ]}
 >
   <CodeSnippet lang="python" code={workflowTest} />
   <CodeSnippet lang="python" code={testEnv} />
+  <CodeSnippet lang="python" code={testWithoutEnv} />
 </TabView>
 
+Checkout the above tab titled `The same test without a test-env` for a comparison.
+
 The test-env hides the details that would otherwise make the test hard to read: the factories that create the
-database records, the fake clock, the email outbox, and the format of the reminder email. This is useful even
+database records, the fake clock, the email outbox, and the format of the reminder email. The last tab shows the
+same test without a test-env. It does exactly the same, but the story (“Alice is reminded once, and then again
+two days later”) is buried under these details. The test-env is useful even
 though I don’t review the tests: when a test fails, or when I want to know how the agent interpreted a scenario, I can
 read the test as a story, and jump into the functions of the TestEnv class to see how the application code is
 called. The test-env also makes it cheap to add more tests, and when a test needs a special version of a test-env
