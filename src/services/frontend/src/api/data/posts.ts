@@ -16,14 +16,18 @@ export const posts = [
       },
       {
         slug: "chapter-3",
-        title: "Writing the specs",
+        title: "Writing the scenarios and ADR cards",
       },
       {
         slug: "chapter-4",
-        title: "Generating the code",
+        title: "Writing the tests",
       },
       {
         slug: "chapter-5",
+        title: "Generating the code",
+      },
+      {
+        slug: "chapter-6",
         title: "Resources and conclusion",
       },
     ],

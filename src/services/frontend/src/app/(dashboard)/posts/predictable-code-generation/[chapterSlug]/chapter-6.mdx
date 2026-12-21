@@ -1,0 +1,44 @@
+## Resources to get you started
+
+[mn-prompts](https://github.com/mnieber/mn-prompts): a repo with prompts and example code that explains to AI
+how to apply my favourite composable solutions. It teaches the AI to create focussed feature-packages
+and files. You can adapt this resource so that it uses your own favourite solutions and patterns. It also contains
+the instructions for the development process of this post:
+
+- [app-apply-development-phases.md](https://github.com/mnieber/mn-prompts/blob/main/extra/prompts/layers/app/skills/app-apply-development-phases.md):
+  the five phases (design, test plan, tests, code and scenarios), the status of a scenario, and fast-tracking;
+- [app-write-specs.md](https://github.com/mnieber/mn-prompts/blob/main/extra/prompts/layers/app/skills/app-write-specs.md):
+  the layout of a scenario, its flow chart and its call-outs.
+
+## Examples of workflow-tests
+
+The todo app in this post is fictional, but the workflow-tests below come from real projects:
+[groupy](https://github.com/mnieber/groupy) (a tool that refactors a Python code-base in stages, with the help
+of Claude) and [jazzoo](https://github.com/mnieber/jazzoo) (a task-runner in the spirit of `just` and `make`, whose tasks
+are real functions).
+
+A workflow-test in which the test-env replaces Claude by fake policies that run scripted answers (groupy):
+
+- [test_groupy_next_resumes_an_interrupted_stage.py](https://github.com/mnieber/groupy/blob/cf83d3564704cda65612547e083059002c36863d/tests/groupy_next_tests/test_groupy_next/test_groupy_next_resumes_an_interrupted_stage.py):
+  the workflow-test;
+- [groupy_next_test_env.py](https://github.com/mnieber/groupy/blob/cf83d3564704cda65612547e083059002c36863d/tests/groupy_next_tests/groupy_next_test_env.py)
+  and [fake_policies.py](https://github.com/mnieber/groupy/blob/cf83d3564704cda65612547e083059002c36863d/tests/groupy_next_tests/fake_policies.py):
+  the test-env and the fakes that it uses.
+
+A workflow-test in which the test-env puts a fake `docker` executable on the `PATH` (jazzoo):
+
+- [test_script_runs_commands_in_a_container.py](https://github.com/mnieber/jazzoo/blob/1f858e5b891a122006a6aaab11fcebf56efea51a/tests/docker_tests/test_docker/test_script_runs_commands_in_a_container.py):
+  the workflow-test;
+- [docker_test_env.py](https://github.com/mnieber/jazzoo/blob/1f858e5b891a122006a6aaab11fcebf56efea51a/tests/docker_tests/docker_test_env.py):
+  the test-env;
+- [test_docker_impl](https://github.com/mnieber/jazzoo/tree/1f858e5b891a122006a6aaab11fcebf56efea51a/tests/docker_tests/test_docker_impl):
+  the impl tests for the details and edge-cases.
+
+## Conclusion
+
+I’m excited that AI code generation will take care of most problems that have been troubling software
+development. We will have fewer bugs, security issues, and code smells. Our attention will shift to
+formulating our requirements and (for now, though maybe not too much longer) to the high-level architectural
+ideas that will support the implementation of those requirements. Sadly, the art of tackling _implementation_
+challenges will become a thing of the past, but as problem solvers, I’m sure we will find other types of
+problems to work on.
