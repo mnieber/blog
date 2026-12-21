@@ -4,7 +4,7 @@ export const posts = [
     title:
       "A code generation workflow that creates clean and maintainable code",
     shortTitle: "Predictable code generation",
-    date: "October 2026, by Maarten Nieber",
+    date: "December 2026, by Maarten Nieber",
     chapters: [
       {
         slug: "chapter-1",

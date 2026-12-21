@@ -1,10 +1,10 @@
-When the specs (including the tests) are ready, the AI generates the code. Finally, it converts the draft scenarios
+When the specs (including the tests) are ready, the agent generates the code. Finally, it converts the draft scenarios
 into final scenarios that describe what was built.
 
 ## Generating the code
 
-The AI enables the tests in batches, and generates the code so that it passes the tests for that batch. The
-AI bases the code on the building blocks - and their related instructions - that are contained in the composable
+The agent enables the tests in batches, and generates the code so that it passes the tests for that batch. The
+agent bases the code on the building blocks - and their related instructions - that are contained in the composable
 solutions, and on the ADR cards.
 
 Among these instructions, the most important one is to create (what I call) focussed feature-packages that
@@ -13,16 +13,16 @@ code-base, such as “hotel_rooms” or “bookings”. When you read out the li
 sound like a high-level description of your application. Within a feature-package, the code is split into
 models (plain data-structures, almost no logic), actions (functions that change the application state), rules
 (functions that query the application state), utils, and a few other (optional) categories. By insisting that
-the code is split up in this way, we counter the tendency of the AI agent to keep adding more features to the
+the code is split up in this way, we counter the tendency of the agent agent to keep adding more features to the
 same files (which leads to slop code).
 
-When the specs and the tests don’t settle a choice, the AI picks a sensible option, and mentions it in its report
+When the specs and the tests don’t settle a choice, the agent picks a sensible option, and mentions it in its report
 (or asks me, when the choice matters to the design). When such a choice adds behaviour that no test covers, it also
 says so.
 
 ## Refactoring the code (optional)
 
-The AI agent does a great job at creating focussed feature-packages and files, but it will
+The agent does a great job at creating focussed feature-packages and files, but it will
 sometimes create a large action file that does the work of an entire feature-package. When this happens, it’s
 because a feature-package was missing. I identify these cases by listing the n biggest python files in the
 code base, and ask the agent to split up the big file by introducing a new feature-package (with a name
@@ -30,7 +30,7 @@ suggested by me).
 
 ## Converting the drafts into final scenarios
 
-When the code is done, the AI converts the draft scenarios into final scenarios that describe what was built:
+When the code is done, the agent converts the draft scenarios into final scenarios that describe what was built:
 
 - it brings the introduction, the flow chart and its call-outs up to date with the decisions that were made in
   the later phases, including the choices that were made while writing the code;
@@ -55,7 +55,7 @@ Therefore, the todo app sends a reminder email to each user who has overdue todo
 \`\`\`mermaid
 %%{init: {"flowchart": {"wrappingWidth": 900}}}%%
 flowchart TD
-    start(["The scheduler runs the reminder job, every hour"]) --> user["Visit each user whose morning has started"]
+start(["The scheduler runs the reminder job, every hour"]) --> user["Visit each user whose morning has started"]
 
     subgraph remind ["Remind the user"]
         user --> enabled{{"Did the user turn off reminders?"}}:::choice
@@ -75,6 +75,7 @@ flowchart TD
 
     classDef choice color:#c9a227
     classDef note fill:#fdf6e3,stroke:#c9a227,color:#333,text-align:left
+
 \`\`\`
 `;
 
@@ -85,14 +86,14 @@ flowchart TD
 />
 
 I review the final scenarios, and when I approve them, the test plan has served its purpose and is wiped. The
-glossary is never wiped: the AI checks that the concepts of the feature are in it, and that their entries match the
+glossary is never wiped: the agent checks that the concepts of the feature are in it, and that their entries match the
 final design.
 
 ## Updating the code-base
 
 When the requirements change, we repeat the entire process: the affected scenarios go from `done` back to `drafted`,
 and the new behaviour is designed in them. Since the changes of a draft scenario are its diff with the last `done`
-version, the AI knows exactly which parts of the scenario need tests and code.
+version, the agent knows exactly which parts of the scenario need tests and code.
 
 When an update is easy because it fits perfectly in the existing structure then you can ask the agent to fast-track
 the changes, e.g. “fast-track to the tests”. The agent then does all the phases up to and including that phase in

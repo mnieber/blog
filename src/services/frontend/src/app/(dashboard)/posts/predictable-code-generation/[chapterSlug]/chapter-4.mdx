@@ -1,11 +1,10 @@
 In this chapter, the agent turns the scenarios and the ADR cards into tests. This happens in two phases: in the
 test-plan phase, the agent creates a high-level plan for how to test the new features, and in the tests phase, it
-writes the actual tests. I don't actively review the tests, but writing them produces valuable feedback that is
-used to improve the scenarios. Therefore, I consider these two phases as part of writing the specs.
+writes the actual tests. I usually do not actively review the tests, but when the agent writes them it produces valuable feedback that is used to improve the scenarios.
 
 ## The (throw-away) test-plan
 
-The AI translates the draft scenarios into a test-plan that describes how the features will be tested. It finds
+The agent translates the draft scenarios into a test-plan that describes how the features will be tested. It finds
 the changes of each draft scenario with `git diff`, and makes sure that every change is covered. The tests are grouped in batches, and for each batch, the plan lists the test files and the code units (actions, rules, models, and the errors that they define) that the tests exercise. This forces the agent to think upfront about the code-structure, which in turn helps us to identify structural problems early (i.e. some part of the application may turn out to be hard to test).
 
 export const testPlan = `
@@ -58,19 +57,19 @@ structure. This is why the draft scenarios don’t decide on the code units: it�
 the tests inform the structure of the code.
 
 Reading the code units gives you a rough idea of the implementation direction. E.g. since the test-plan mentions
-`reminders/rules/get_todos_to_remind.py`, we know that the AI is properly separating the logic for finding the
+`reminders/rules/get_todos_to_remind.py`, we know that the agent is properly separating the logic for finding the
 reminders from the logic for sending them. In my experience these implementation choices are usually correct
 (they are logical consequences of the specs), but it’s still good to see them early on, so that you can steer the
-AI in the right direction. When I approve the test-plan, the draft scenarios go to `planned`.
+agent in the right direction. When I approve the test-plan, the draft scenarios go to `planned`.
 
 ## Generating workflow-tests
 
-Next, the AI writes all the tests of the test-plan, batch by batch. The tests stay disabled until their code is
+Next, the agent writes all the tests of the test-plan, batch by batch. The tests stay disabled until their code is
 written.
 
 ### What is a workflow-test?
 
-The AI writes the tests in a particular style that I call workflow-tests. A workflow-test simulates a particular
+The agent writes the tests in a particular style that I call workflow-tests. A workflow-test simulates a particular
 path through the application code, e.g. `test_a_user_is_reminded_of_overdue_todos`. It is powered by a TestEnv
 class: a custom fixture that is tailor-made to execute a particular workflow. The test _never calls the application
 code directly_, it only calls the test-env. In turn, the test-env calls the application code and stores the
@@ -231,7 +230,7 @@ class TestEnv: # Stops pytest from trying to collect this base class as a test c
 
 The test-env hides the details that would otherwise make the test hard to read: the factories that create the
 database records, the fake clock, the email outbox, and the format of the reminder email. This is useful even
-though I don’t review the tests: when a test fails, or when I want to know how the AI interpreted a scenario, I can
+though I don’t review the tests: when a test fails, or when I want to know how the agent interpreted a scenario, I can
 read the test as a story, and jump into the functions of the TestEnv class to see how the application code is
 called. The test-env also makes it cheap to add more tests, and when a test needs a special version of a test-env
 function (e.g. one that simulates a failing mail server), then it overrides it in the `Env` class at the bottom of
@@ -258,4 +257,4 @@ tests/reminders_tests/
 
 <CodeSnippet title="tests/reminders_tests" lang="text" addMb code={testTree} />
 
-You can write workflow-tests for the frontend (I use React) using Playwright. AI does a great job there too.
+You can write workflow-tests for the frontend (I use React) using Playwright. The agent does a great job there too.

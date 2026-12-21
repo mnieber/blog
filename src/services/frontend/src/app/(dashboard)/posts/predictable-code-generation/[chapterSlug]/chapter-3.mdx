@@ -1,24 +1,26 @@
 Below, I will explain my process for writing the specs, and provide examples. As a running example, I will use a
 familiar todo app that gets a new feature: reminders for overdue todos.
 
-A new feature goes through five phases: design, test-plan, tests, code and scenario-cleanup. The first three phases produce the specs:
+A new feature goes through five phases: design, test-plan, tests, code and scenario-cleanup:
 
-- in the design phase, I collaborate with the agent on writing the scenarios and the ADR cards
-- in the test-plan phase, the agent creates a high-level plan for how to test the new features
-- in the tests phase, the agent writes the actual tests
+- in the design phase, I collaborate with the agent on writing the scenarios (and the ADR cards, if needed);
+- in the test-plan phase, the agent creates a high-level plan for how to test the new features;
+- in the tests phase, the agent writes the actual tests;
+- in the code phase, the agent writes the code;
+- in the scenario-cleanup phase, the agent removes parts of the scenarios that were used in the previous phases but are no longer needed;
 
 This chapter describes the design phase. The test-plan and tests phases are described in the next chapter, and
 the other phases in the chapter after that.
 
 ## From brainstorms to readable scenarios
 
-A scenario describes how a user (or a sub-system) achieves a goal, such as “a user is reminded of their overdue
+A scenario describes how a user achieves a goal, such as “a user is reminded of their overdue
 todos”. Each scenario contains one or more flow-charts that show a workflow. It aims to leave out the edge-cases and details, and just present the big picture. However, since details sometimes do matter, the flow-charts have call-outs that list the important ones.
 
 Each scenario has a status on its first line:
 
 - `drafted`: the scenario describes features that are designed, but not yet covered by the test-plan. Draft
-  scenarios have a section called “Design notes”, which holds what the final scenario will leave to the tests, or what is only needed while the feature is being made;
+  scenarios have a section called “Design notes”, which holds information that matters when writing the tests, but which eventually will be dropped from the scenario;
 - `planned`: the test-plan covers all the changes in the scenario, but the code isn’t written yet;
 - `done`: the scenario describes what was built. When a scenario is moved to `done` we drop the design notes.
 
@@ -37,7 +39,7 @@ Therefore, the todo app sends a reminder email to each user who has overdue todo
 \`\`\`mermaid
 %%{init: {"flowchart": {"wrappingWidth": 900}}}%%
 flowchart TD
-    start(["The scheduler runs the reminder job, every morning"]) --> user["Visit each user"]
+start(["The scheduler runs the reminder job, every morning"]) --> user["Visit each user"]
 
     subgraph remind ["Remind the user"]
         user --> enabled{{"Did the user turn off reminders?"}}:::choice
@@ -55,6 +57,7 @@ flowchart TD
 
     classDef choice color:#c9a227
     classDef note fill:#fdf6e3,stroke:#c9a227,color:#333,text-align:left
+
 \`\`\`
 
 ## Design notes (to be dropped)
@@ -66,12 +69,13 @@ Groups: "Remind the user".
 \`\`\`mermaid
 %%{init: {"flowchart": {"wrappingWidth": 900}}}%%
 flowchart TD
-    start(["Alice has Pay the rent (due yesterday), Buy milk (due yesterday, but done)<br/>and Book the flights (due tomorrow)"]) -- "The reminder job runs" --> send["Send Alice a reminder that lists Pay the rent"]
-    send -- "The job runs again on the same day" --> skip["Send Alice nothing"]
-    note_1["<b>The job can safely run twice</b><br/>• Edge-case: the scheduler retries a job that crashed, so a second run on the same day is normal."]:::note
-    skip -.- note_1
+start(["Alice has Pay the rent (due yesterday), Buy milk (due yesterday, but done)<br/>and Book the flights (due tomorrow)"]) -- "The reminder job runs" --> send["Send Alice a reminder that lists Pay the rent"]
+send -- "The job runs again on the same day" --> skip["Send Alice nothing"]
+note_1["<b>The job can safely run twice</b><br/>• Edge-case: the scheduler retries a job that crashed, so a second run on the same day is normal."]:::note
+skip -.- note_1
 
     classDef note fill:#fdf6e3,stroke:#c9a227,color:#333,text-align:left
+
 \`\`\`
 
 ### 2. Alice keeps ignoring a todo
@@ -81,12 +85,13 @@ Groups: "Remind the user".
 \`\`\`mermaid
 %%{init: {"flowchart": {"wrappingWidth": 900}}}%%
 flowchart TD
-    start(["Alice was reminded of Pay the rent three times"]) -- "The reminder job runs" --> skip["Leave Pay the rent out of the reminder"]
-    skip -- "Alice changes the due date of Pay the rent" --> again["Remind Alice of it again, once the new due date has passed"]
-    note_1["<b>A new due date starts the count again</b><br/>• Edge-case: when no todo is left to remind, Alice gets no reminder at all."]:::note
-    skip -.- note_1
+start(["Alice was reminded of Pay the rent three times"]) -- "The reminder job runs" --> skip["Leave Pay the rent out of the reminder"]
+skip -- "Alice changes the due date of Pay the rent" --> again["Remind Alice of it again, once the new due date has passed"]
+note_1["<b>A new due date starts the count again</b><br/>• Edge-case: when no todo is left to remind, Alice gets no reminder at all."]:::note
+skip -.- note_1
 
     classDef note fill:#fdf6e3,stroke:#c9a227,color:#333,text-align:left
+
 \`\`\`
 
 ### Other decisions
@@ -97,7 +102,7 @@ flowchart TD
   for everyone.
 - Open: should a user be able to snooze a reminder? Proposal: no, changing the due date serves the
   same purpose.
-`;
+  `;
 
 <MarkdownDoc
   title="doc/spec/scenarios/s030_a_user_is_reminded_of_overdue_todos.md"
@@ -167,10 +172,10 @@ the database, under a unique key. A second run of the job finds the record, and 
 
 \`\`\`mermaid
 sequenceDiagram
-    participant Scheduler
-    participant Job as Reminder job
-    participant DB as Database
-    participant Mail as Mail service
+participant Scheduler
+participant Job as Reminder job
+participant DB as Database
+participant Mail as Mail service
 
     Scheduler->>Job: run
     loop each user
@@ -181,6 +186,7 @@ sequenceDiagram
             Job->>Mail: send the reminder, after the commit
         end
     end
+
 \`\`\`
 
 The unique key of the reminder job is the user and the date (in the time zone of the user). When
@@ -198,6 +204,10 @@ email, the email is lost for that day: we prefer a missed reminder over a duplic
   markdown={adrCard}
 />
 
-Because the decisions are discussed and recorded before any test or code depends on them, the AI can follow the
+Because the decisions are discussed and recorded before any test or code depends on them, the agent can follow the
 existing cards in later features, which keeps it from inventing a new mechanism for a problem that was solved
 before.
+
+## Meta-scenarios and ADR overviews
+
+In addition to the above, I've recently started to use meta-scenarios and ADR overview cards. A meta-scenario has a flow-chart in which each step links to a scenario. Similarly, an ADR overview card shows a high-level diagram of the system with call-outs that link to individual ADR cards.
